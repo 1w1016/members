@@ -8,6 +8,7 @@ import {
 import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
 
 const token = process.env.SUBMISSION_BOT_TOKEN || process.env.GITHUB_TOKEN;
+const usesExternalBotToken = Boolean(process.env.SUBMISSION_BOT_TOKEN);
 const repository = process.env.GITHUB_REPOSITORY;
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const apiBase = `https://api.github.com/repos/${repository}`;
@@ -297,28 +298,30 @@ async function processHomework(fields) {
     }
   }
 
-  await github("/check-runs", {
-    method: "POST",
-    body: {
-      name: "validate",
-      head_sha: headSha,
-      status: "completed",
-      conclusion: "success",
-      external_id: `issue-${issue.number}`,
-      output: {
-        title: "Issue 提交校验通过",
-        summary: "机器人已对照作业目录、身份、文件路径和 front matter 完成校验。",
+  if (!usesExternalBotToken) {
+    await github("/check-runs", {
+      method: "POST",
+      body: {
+        name: "validate",
+        head_sha: headSha,
+        status: "completed",
+        conclusion: "success",
+        external_id: `issue-${issue.number}`,
+        output: {
+          title: "Issue 提交校验通过",
+          summary: "机器人已对照作业目录、身份、文件路径和 front matter 完成校验。",
+        },
       },
-    },
-  });
+    });
 
-  await github("/actions/workflows/ai-feedback.yml/dispatches", {
-    method: "POST",
-    body: {
-      ref: defaultBranch,
-      inputs: { pr_number: String(pullRequest.number) },
-    },
-  });
+    await github("/actions/workflows/ai-feedback.yml/dispatches", {
+      method: "POST",
+      body: {
+        ref: defaultBranch,
+        inputs: { pr_number: String(pullRequest.number) },
+      },
+    });
+  }
 
   await upsertIssueComment(
     [
