@@ -80,7 +80,7 @@ async function resolveEffectiveAuthor(author, association) {
   }
   if (author !== "github-actions[bot]") {
     if (!isMaintainerAssociation(association)) {
-      if (isListedMaintainer(author)) {
+      if (await isListedMaintainer(author)) {
         return { author, association: "MAINTAINER" };
       }
       const permission = await githubApi(
@@ -121,15 +121,19 @@ async function resolveEffectiveAuthor(author, association) {
   return { author: issue.user.login, association: "CONTRIBUTOR" };
 }
 
-function isListedMaintainer(author) {
+async function isListedMaintainer(author) {
   if (!process.env.GITHUB_BASE_SHA) {
     return false;
   }
   try {
-    const source = git([
-      "show",
-      `${process.env.GITHUB_BASE_SHA}:.github/maintainers.json`,
-    ]);
+    const file = await githubApi(
+      `/contents/.github/maintainers.json?ref=${encodeURIComponent(process.env.GITHUB_BASE_SHA)}`,
+      { allowNotFound: true },
+    );
+    if (!file?.content) {
+      return false;
+    }
+    const source = Buffer.from(file.content.replace(/\n/gu, ""), "base64").toString("utf8");
     const maintainers = JSON.parse(source);
     return Array.isArray(maintainers.logins)
       && maintainers.logins.some(

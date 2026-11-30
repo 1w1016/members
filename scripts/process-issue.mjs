@@ -70,20 +70,20 @@ function getField(fields, label) {
 }
 
 function validateIdentity(fields) {
-  const github = getField(fields, "GitHub 用户名");
+  const githubLogin = getField(fields, "GitHub 用户名");
   const errors = [];
 
-  if (!githubUsernamePattern.test(github)) {
+  if (!githubUsernamePattern.test(githubLogin)) {
     errors.push("GitHub 用户名格式不正确。");
   }
-  if (github.toLowerCase() !== issue.user.login.toLowerCase()) {
+  if (githubLogin.toLowerCase() !== issue.user.login.toLowerCase()) {
     errors.push(`表单中的用户名必须与当前 GitHub 账户 @${issue.user.login} 一致。`);
   }
-  return { github, errors };
+  return { github: githubLogin, errors };
 }
 
 async function processRegistration(fields) {
-  const { github, errors } = validateIdentity(fields);
+  const { github: githubLogin, errors } = validateIdentity(fields);
   const studentName = getField(fields, "姓名或公开昵称");
   const confirmation = getField(fields, "登记确认");
 
@@ -105,7 +105,7 @@ async function processRegistration(fields) {
     body: { labels: ["registration-complete"] },
   });
   await upsertIssueComment(
-    `### 登记已确认\n\n- GitHub：@${github}\n- 公开姓名：${studentName}\n\n教师可以在带 \`registration-complete\` 标签的 Issue 中统一查看课程成员。`,
+    `### 登记已确认\n\n- GitHub：@${githubLogin}\n- 公开姓名：${studentName}\n\n教师可以在带 \`registration-complete\` 标签的 Issue 中统一查看课程成员。`,
   );
 }
 
@@ -156,7 +156,7 @@ async function validateGeneratedFile(filePath, markdown) {
 }
 
 async function processHomework(fields) {
-  const { github, errors } = validateIdentity(fields);
+  const { github: githubLogin, errors } = validateIdentity(fields);
   const studentName = getField(fields, "姓名或公开昵称");
   const title = getField(fields, "本次提交标题");
   const assignmentId = getField(fields, "选择作业");
@@ -188,12 +188,12 @@ async function processHomework(fields) {
     throw new Error("作业表单信息无效");
   }
 
-  const filePath = `submissions/${github}/${assignmentId}.md`;
+  const filePath = `submissions/${githubLogin}/${assignmentId}.md`;
   const branch = `submission/issue-${issue.number}`;
   const markdown = [
     "---",
     `assignment: ${assignmentId}`,
-    `github: ${github}`,
+    `github: ${githubLogin}`,
     `studentName: ${JSON.stringify(studentName)}`,
     `title: ${JSON.stringify(title)}`,
     `submittedAt: ${JSON.stringify(new Date(issue.updated_at).toISOString())}`,
@@ -249,7 +249,7 @@ async function processHomework(fields) {
     `本 PR 由 Issue #${issue.number} 自动生成。学生直接编辑 Issue 即可更新提交。`,
     "",
     `- 作业：${assignment.title}`,
-    `- 学生：${studentName} (@${github})`,
+    `- 学生：${studentName} (@${githubLogin})`,
     `- 文件：\`${filePath}\``,
     "",
     "合并前请等待自动校验、AI 学习反馈和教师审核。",

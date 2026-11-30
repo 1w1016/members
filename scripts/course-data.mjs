@@ -226,6 +226,7 @@ export function isValidDate(value) {
 }
 
 export function isMaintainerAssociation(association) {
-  return ["OWNER", "MEMBER", "COLLABORATOR"].includes(String(association).toUpperCase());
+  return ["OWNER", "MEMBER", "COLLABORATOR", "MAINTAINER"].includes(
+    String(association).toUpperCase(),
+  );
 }
-
