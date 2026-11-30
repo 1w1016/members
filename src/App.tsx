@@ -577,6 +577,15 @@ function SubmitGuide({ repositoryUrl }: { repositoryUrl: string }) {
               使用极简 Issue 提交
               <Icon name="arrow" size={15} />
             </a>
+            <a
+              className="guide-issue-link"
+              href={`${repositoryUrl}/issues/new?template=student-registration.yml`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              第一次使用？登记课程成员
+              <Icon name="arrow" size={15} />
+            </a>
           </div>
         </div>
         <ol className="guide-steps">

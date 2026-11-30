@@ -55,3 +55,36 @@ test("空选项归一化", () => {
   assert.equal(normalizeIssueFormValue("保留内容"), "保留内容");
 });
 
+test("兼容 Windows CRLF 换行", () => {
+  const body = [
+    "### 选择作业",
+    "",
+    "week-01-github",
+    "",
+    "### GitHub 用户名",
+    "",
+    "test-user",
+    "",
+    "### 姓名或公开昵称",
+    "",
+    "测试同学",
+    "",
+    "### 本次提交标题",
+    "",
+    "Windows 提交",
+    "",
+    "### 作业正文",
+    "",
+    "这是使用 Windows 换行符提交的正文内容。",
+    "",
+    "### 提交前确认",
+    "",
+    "- [x] 确认",
+  ].join("\r\n");
+
+  const fields = parseIssueForm(body, homeworkLabels);
+  assert.equal(fields["GitHub 用户名"], "test-user");
+  assert.match(fields["作业正文"], /Windows 换行符/);
+  assert.match(fields["提交前确认"], /确认/);
+});
+

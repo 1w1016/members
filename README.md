@@ -107,7 +107,7 @@ AI 反馈只会评论，不会修改学生文件、不会合并 PR，也不会�
 
 ## 课程成员登记
 
-使用 [成员登记 Issue 表单](.github/ISSUE_TEMPLATE/student-registration.yml) 可以结构化收集 GitHub 用户名、公开姓名和可选学号，避免自由回复造成格式不一致。工作流会核对 GitHub 用户名与 Issue 作者是否一致，并为成功登记添加 `registration-complete` 标签。
+使用 [成员登记 Issue 表单](https://github.com/D2RS-2026autumn/members/issues/new?template=student-registration.yml) 可以结构化收集 GitHub 用户名、公开姓名和可选学号，避免自由回复造成格式不一致。工作流会核对 GitHub 用户名与 Issue 作者是否一致，并为成功登记添加 `registration-complete` 标签。
 
 Issue 表单不会让数据变成私密数据。真实学号、联系方式等敏感信息应通过学校教学平台或私密表单收集，公开仓库只登记 GitHub 用户名和公开昵称。
 

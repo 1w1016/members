@@ -1,10 +1,11 @@
 export function parseIssueForm(body, labels) {
   const fields = {};
+  const normalizedBody = body.replace(/\r\n?/gu, "\n");
 
   for (let index = 0; index < labels.length; index += 1) {
     const label = labels[index];
     const marker = `### ${label}\n`;
-    const markerStart = body.indexOf(marker);
+    const markerStart = normalizedBody.indexOf(marker);
     if (markerStart === -1) {
       fields[label] = "";
       continue;
@@ -13,10 +14,10 @@ export function parseIssueForm(body, labels) {
     const contentStart = markerStart + marker.length;
     const nextStarts = labels
       .slice(index + 1)
-      .map((nextLabel) => body.indexOf(`\n### ${nextLabel}\n`, contentStart))
+      .map((nextLabel) => normalizedBody.indexOf(`\n### ${nextLabel}\n`, contentStart))
       .filter((position) => position >= 0);
-    const contentEnd = nextStarts.length ? Math.min(...nextStarts) : body.length;
-    fields[label] = body.slice(contentStart, contentEnd).trim();
+    const contentEnd = nextStarts.length ? Math.min(...nextStarts) : normalizedBody.length;
+    fields[label] = normalizedBody.slice(contentStart, contentEnd).trim();
   }
 
   return fields;
