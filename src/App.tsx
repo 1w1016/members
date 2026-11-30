@@ -22,6 +22,7 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
 });
 
 type Filter = "all" | "open" | "closed";
+type Route = { page: "home" } | { page: "assignment" | "submit"; id: string };
 
 function Icon({
   name,
@@ -144,9 +145,12 @@ function encodePath(filePath: string) {
   return filePath.split("/").map(encodeURIComponent).join("/");
 }
 
-function parseRoute() {
-  const match = /^#\/assignment\/([a-z0-9-]+)$/u.exec(window.location.hash);
-  return match?.[1] ?? "";
+function parseRoute(): Route {
+  const match = /^#\/(assignment|submit)\/([a-z0-9-]+)$/u.exec(window.location.hash);
+  if (!match) {
+    return { page: "home" };
+  }
+  return { page: match[1] as "assignment" | "submit", id: match[2] };
 }
 
 function goHome() {
@@ -157,12 +161,12 @@ function goHome() {
 function App() {
   const [content, setContent] = useState<SiteContent | null>(null);
   const [error, setError] = useState("");
-  const [routeAssignment, setRouteAssignment] = useState(parseRoute);
+  const [route, setRoute] = useState(parseRoute);
   const [activeSubmission, setActiveSubmission] = useState<Submission | null>(null);
 
   useEffect(() => {
     const onRouteChange = () => {
-      setRouteAssignment(parseRoute());
+      setRoute(parseRoute());
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("hashchange", onRouteChange);
@@ -204,11 +208,14 @@ function App() {
     if (!content) {
       return;
     }
-    const assignment = content.assignments.find((item) => item.id === routeAssignment);
+    const assignment =
+      route.page === "home"
+        ? undefined
+        : content.assignments.find((item) => item.id === route.id);
     document.title = assignment
-      ? `${assignment.title} · ${content.config.title}`
+      ? `${route.page === "submit" ? "提交" : assignment.title} · ${content.config.title}`
       : `${content.config.title} · ${content.config.subtitle}`;
-  }, [content, routeAssignment]);
+  }, [content, route]);
 
   if (error) {
     return (
@@ -236,13 +243,21 @@ function App() {
     );
   }
 
-  const assignment = content.assignments.find((item) => item.id === routeAssignment);
+  const assignment =
+    route.page === "home"
+      ? undefined
+      : content.assignments.find((item) => item.id === route.id);
   const repositoryUrl = `https://github.com/${content.config.repository}`;
 
   return (
     <div className="app-shell">
       <SiteHeader content={content} repositoryUrl={repositoryUrl} />
-      {routeAssignment ? (
+      {route.page === "submit" ? (
+        <SubmissionComposer
+          assignment={assignment}
+          repositoryUrl={repositoryUrl}
+        />
+      ) : route.page === "assignment" ? (
         <AssignmentPage
           assignment={assignment}
           content={content}
@@ -518,23 +533,23 @@ function SubmitGuide({ repositoryUrl }: { repositoryUrl: string }) {
   const steps = [
     {
       number: "01",
-      title: "准备文件",
-      text: "复制提交模板，按格式填写自己的作业内容。",
+      title: "选择作业并在线填写",
+      text: "在作业页点击“在线填写”，网站会实时检查用户名、标题和正文。",
     },
     {
       number: "02",
-      title: "放到自己的目录",
-      text: "文件路径为 submissions/你的GitHub用户名/作业ID.md。",
+      title: "一键打开 GitHub 编辑器",
+      text: "登录 GitHub 后，文件路径和内容会自动带入，无需自己创建目录。",
     },
     {
       number: "03",
-      title: "发起 Pull Request",
-      text: "确认只修改自己的文件，然后提交 PR。",
+      title: "点击 Propose changes",
+      text: "按页面提示提交修改，并创建 Pull Request。",
     },
     {
       number: "04",
-      title: "等待校验与合并",
-      text: "自动检查通过、教师审核合并后，网站会更新。",
+      title: "查看检查与 AI 建议",
+      text: "自动校验通过、教师审核合并后，网站会自动发布作品。",
     },
   ];
 
@@ -543,12 +558,26 @@ function SubmitGuide({ repositoryUrl }: { repositoryUrl: string }) {
       <div className="guide-inner">
         <div className="guide-heading">
           <p className="section-kicker">HOW TO SUBMIT</p>
-          <h2>四步完成提交</h2>
-          <p>不需要数据库，也不需要后台账号。你的提交过程会被 Git 完整记录。</p>
-          <a className="button button-light" href={repositoryUrl} target="_blank" rel="noreferrer">
-            <Icon name="github" size={17} />
-            前往 GitHub 仓库
-          </a>
+          <h2>不用学命令，也能提交</h2>
+          <p>
+            推荐先使用网页编辑器和实时检查。如果不想操作文件，也可以直接填写 Issue
+            表单，由机器人自动创建 PR。
+          </p>
+          <div className="guide-actions">
+            <a className="button button-light" href={repositoryUrl} target="_blank" rel="noreferrer">
+              <Icon name="github" size={17} />
+              前往 GitHub 仓库
+            </a>
+            <a
+              className="guide-issue-link"
+              href={`${repositoryUrl}/issues/new?template=homework-submission.yml`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              使用极简 Issue 提交
+              <Icon name="arrow" size={15} />
+            </a>
+          </div>
         </div>
         <ol className="guide-steps">
           {steps.map((step) => (
@@ -666,15 +695,396 @@ function AssignmentPage({
             )}
           </div>
           <div className="submit-card">
-            <span>准备提交？</span>
-            <code>{pathHint}</code>
-            <a href={`${repositoryUrl}/blob/main/templates/submission.md`} target="_blank" rel="noreferrer">
-              复制提交模板
+            <span>零命令行提交</span>
+            <p>在线填写、实时检查，再跳到 GitHub 网页编辑器。</p>
+            <a className="submit-card-primary" href={`#/submit/${assignment.id}`}>
+              在线填写并提交
               <Icon name="arrow" size={16} />
+            </a>
+            <code>{pathHint}</code>
+            <a
+              className="submit-card-secondary"
+              href={`${repositoryUrl}/issues/new?template=homework-submission.yml`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              不想操作文件？用 Issue 提交
+              <Icon name="arrow" size={14} />
             </a>
           </div>
         </aside>
       </div>
+    </main>
+  );
+}
+
+const GITHUB_USERNAME_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
+const DRAFT_INTRO = `## 问题与探索
+
+
+
+## 我的分析
+
+
+
+## 总结
+
+
+`;
+
+function buildSubmissionMarkdown({
+  assignmentId,
+  github,
+  studentName,
+  title,
+  submittedAt,
+  body,
+}: {
+  assignmentId: string;
+  github: string;
+  studentName: string;
+  title: string;
+  submittedAt: string;
+  body: string;
+}) {
+  return [
+    "---",
+    `assignment: ${assignmentId}`,
+    `github: ${github.trim()}`,
+    `studentName: ${JSON.stringify(studentName.trim())}`,
+    `title: ${JSON.stringify(title.trim())}`,
+    `submittedAt: ${JSON.stringify(submittedAt)}`,
+    "---",
+    "",
+    body.trim(),
+    "",
+  ].join("\n");
+}
+
+function readDraft(assignmentId: string) {
+  try {
+    const raw = localStorage.getItem(`d2rs:draft:${assignmentId}`);
+    return raw ? (JSON.parse(raw) as { github?: string; studentName?: string; title?: string; body?: string }) : {};
+  } catch {
+    return {};
+  }
+}
+
+function SubmissionComposer({
+  assignment,
+  repositoryUrl,
+}: {
+  assignment?: Assignment;
+  repositoryUrl: string;
+}) {
+  const draft = useMemo(
+    () => (assignment ? readDraft(assignment.id) : {}),
+    [assignment?.id],
+  );
+  const [github, setGithub] = useState(draft.github ?? "");
+  const [studentName, setStudentName] = useState(draft.studentName ?? "");
+  const [title, setTitle] = useState(draft.title ?? "");
+  const [body, setBody] = useState(draft.body ?? DRAFT_INTRO);
+  const [submittedAt] = useState(() => new Date().toISOString());
+  const [confirmed, setConfirmed] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!assignment) {
+      return;
+    }
+    localStorage.setItem(
+      `d2rs:draft:${assignment.id}`,
+      JSON.stringify({ github, studentName, title, body }),
+    );
+  }, [assignment, github, studentName, title, body]);
+
+  if (!assignment) {
+    return (
+      <main className="not-found">
+        <p className="section-kicker">404 / NOT FOUND</p>
+        <h1>无法创建这份提交</h1>
+        <p>作业可能尚未发布，或者链接已经失效。</p>
+        <button className="button button-dark" onClick={goHome}>
+          返回作业列表
+        </button>
+      </main>
+    );
+  }
+
+  const usernameValid = GITHUB_USERNAME_PATTERN.test(github.trim());
+  const nameValid = studentName.trim().length >= 2;
+  const titleValid = title.trim().length >= 2;
+  const meaningfulBodyLength = body
+    .replace(/^#{1,6}\s+.*$/gmu, "")
+    .replace(/[\s#>*_`\[\]()~-]/gu, "")
+    .length;
+  const bodyValid = meaningfulBodyLength >= 50;
+  const filePath = usernameValid
+    ? `submissions/${github.trim()}/${assignment.id}.md`
+    : `submissions/<你的GitHub用户名>/${assignment.id}.md`;
+  const markdown = buildSubmissionMarkdown({
+    assignmentId: assignment.id,
+    github,
+    studentName,
+    title,
+    submittedAt,
+    body,
+  });
+  const fileBytes = new Blob([markdown]).size;
+  const sizeValid = fileBytes <= 200 * 1024;
+  const valid = usernameValid && nameValid && titleValid && bodyValid && sizeValid && confirmed;
+  const encodedFile = encodeURIComponent(markdown);
+  const encodedPath = encodeURIComponent(filePath);
+  const canPrefill = encodedFile.length <= 12000;
+  const editorUrl = canPrefill
+    ? `${repositoryUrl}/new/main?filename=${encodedPath}&value=${encodedFile}`
+    : `${repositoryUrl}/new/main?filename=${encodedPath}`;
+
+  const copyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const downloadMarkdown = () => {
+    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${assignment.id}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const checks = [
+    {
+      label: "GitHub 用户名",
+      detail: usernameValid ? `将使用 @${github.trim()}` : "填写你登录 GitHub 使用的用户名",
+      complete: usernameValid,
+    },
+    {
+      label: "姓名与标题",
+      detail: nameValid && titleValid ? "信息完整" : "姓名和标题至少各 2 个字符",
+      complete: nameValid && titleValid,
+    },
+    {
+      label: "作业正文",
+      detail: bodyValid ? `${body.trim().length} 个字符` : "有效内容至少需要 50 个字符",
+      complete: bodyValid,
+    },
+    {
+      label: "文件大小",
+      detail: sizeValid ? `${(fileBytes / 1024).toFixed(1)} KB / 200 KB` : "文件超过 200 KB",
+      complete: sizeValid,
+    },
+    {
+      label: "公开提交确认",
+      detail: confirmed ? "已确认可以公开" : "请先阅读并确认公开说明",
+      complete: confirmed,
+    },
+  ];
+  const completedChecks = checks.filter((check) => check.complete).length;
+
+  return (
+    <main className="composer-page">
+      <div className="composer-heading">
+        <a className="back-link" href={`#/assignment/${assignment.id}`}>
+          <span>←</span>
+          返回作业说明
+        </a>
+        <div className="composer-title-row">
+          <div>
+            <p className="section-kicker">WEB SUBMISSION</p>
+            <h1>在线填写作业</h1>
+            <p>
+              边写边检查格式。完成后，一键进入 GitHub 网页编辑器创建 Pull Request。
+            </p>
+          </div>
+          <div className="composer-progress">
+            <strong>
+              {completedChecks}/{checks.length}
+            </strong>
+            <span>检查项完成</span>
+          </div>
+        </div>
+        <div className="composer-assignment">
+          <span>当前作业</span>
+          <strong>{assignment.title}</strong>
+          <small>{formatDate(assignment.due)} 截止</small>
+        </div>
+      </div>
+
+      <div className="composer-layout">
+        <section className="composer-editor">
+          <div className="composer-section-head">
+            <div>
+              <span>01</span>
+              <h2>填写内容</h2>
+            </div>
+            <small>草稿自动保存在当前浏览器</small>
+          </div>
+
+          <div className="composer-fields two-columns">
+            <label className="composer-field">
+              <span>GitHub 用户名</span>
+              <input
+                value={github}
+                onChange={(event) => setGithub(event.target.value)}
+                placeholder="例如 octocat"
+                autoComplete="username"
+                spellCheck={false}
+                maxLength={39}
+              />
+              <small>必须与你的 GitHub 账户一致，不需要写 @。</small>
+            </label>
+            <label className="composer-field">
+              <span>姓名或公开昵称</span>
+              <input
+                value={studentName}
+                onChange={(event) => setStudentName(event.target.value)}
+                placeholder="会显示在作业网站上"
+                maxLength={80}
+              />
+              <small>不要填写电话、邮箱等敏感信息。</small>
+            </label>
+          </div>
+
+          <label className="composer-field">
+            <span>本次提交标题</span>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="例如：从问题到可重复记录"
+              maxLength={120}
+            />
+          </label>
+
+          <label className="composer-field body-field">
+            <span>Markdown 正文</span>
+            <textarea
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              spellCheck={false}
+              aria-label="Markdown 正文"
+            />
+            <small>{body.trim().length} 个字符 · 支持标题、列表、表格和代码块</small>
+          </label>
+
+          <label className="public-confirm">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.target.checked)}
+            />
+            <span>
+              我确认内容可以公开，且不包含真实学号、手机号、邮箱、密钥或未脱敏数据。
+            </span>
+          </label>
+        </section>
+
+        <aside className="composer-side">
+          <div className="live-check-card">
+            <div className="composer-section-head compact">
+              <div>
+                <span>02</span>
+                <h2>实时检查</h2>
+              </div>
+              <b className={valid ? "check-ready" : ""}>{valid ? "可以提交" : "还需完善"}</b>
+            </div>
+            <ul className="live-checks">
+              {checks.map((check) => (
+                <li key={check.label} className={check.complete ? "complete" : ""}>
+                  <span className="live-check-icon">
+                    {check.complete ? <Icon name="check" size={13} strokeWidth={2.5} /> : "·"}
+                  </span>
+                  <div>
+                    <strong>{check.label}</strong>
+                    <small>{check.detail}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="file-path-card">
+              <span>将创建的文件</span>
+              <code>{filePath}</code>
+            </div>
+            {valid ? (
+              <a className="button button-primary publish-button" href={editorUrl} target="_blank" rel="noreferrer">
+                在 GitHub 中继续
+                <Icon name="arrow" size={17} />
+              </a>
+            ) : (
+              <span className="button publish-button disabled">完成检查后继续</span>
+            )}
+            {!canPrefill && (
+              <p className="prefill-warning">
+                正文较长，GitHub 不会自动带入内容。请先点击下方“复制 Markdown”，再粘贴到网页编辑器。
+              </p>
+            )}
+            <div className="composer-secondary-actions">
+              <button onClick={copyMarkdown}>
+                {copied ? "已复制" : "复制 Markdown"}
+              </button>
+              <button onClick={downloadMarkdown}>下载 .md</button>
+            </div>
+          </div>
+
+          <div className="github-steps-card">
+            <span>打开 GitHub 后</span>
+            <ol>
+              <li>点击 <strong>Commit changes</strong></li>
+              <li>再点击 <strong>Propose changes</strong></li>
+              <li>填写标题并创建 <strong>Pull Request</strong></li>
+            </ol>
+            <p>不需要 Fork，也不需要输入 Git 命令。</p>
+          </div>
+
+          <div className="issue-fallback-card">
+            <Icon name="file" size={21} />
+            <div>
+              <strong>还是觉得复杂？</strong>
+              <p>直接填写 Issue 表单，机器人会自动创建 PR。</p>
+              <a
+                href={`${repositoryUrl}/issues/new?template=homework-submission.yml`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                使用极简提交
+                <Icon name="arrow" size={14} />
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section className="composer-preview-section">
+        <div className="composer-section-head">
+          <div>
+            <span>03</span>
+            <h2>发布后的预览</h2>
+          </div>
+          <small>仅预览正文，文件头信息会自动生成</small>
+        </div>
+        <div className="preview-paper">
+          <div className="preview-meta">
+            <span className="avatar">{studentName.trim().slice(0, 1) || "?"}</span>
+            <div>
+              <strong>{studentName.trim() || "你的姓名"}</strong>
+              <small>@{github.trim() || "github-username"}</small>
+            </div>
+          </div>
+          <h2>{title.trim() || "你的提交标题"}</h2>
+          {bodyValid ? (
+            <Markdown source={body} />
+          ) : (
+            <div className="preview-empty">正文至少填写 20 个字符后，这里会显示最终效果。</div>
+          )}
+        </div>
+      </section>
     </main>
   );
 }

@@ -50,6 +50,96 @@ function getChangedFiles(baseSha, headSha) {
     });
 }
 
+async function githubApi(path, { allowNotFound = false } = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  const repository = process.env.GITHUB_REPOSITORY;
+  if (!token || !repository) {
+    return null;
+  }
+
+  const response = await fetch(`${process.env.GITHUB_API_URL || "https://api.github.com"}/repos/${repository}${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "d2rs-homework-validator",
+    },
+  });
+  if (response.status === 404 && allowNotFound) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`读取 PR 信息失败（HTTP ${response.status}）`);
+  }
+  return response.json();
+}
+
+async function resolveEffectiveAuthor(author, association) {
+  if (!author) {
+    return { author, association };
+  }
+  if (author !== "github-actions[bot]") {
+    if (!isMaintainerAssociation(association)) {
+      if (isListedMaintainer(author)) {
+        return { author, association: "MAINTAINER" };
+      }
+      const permission = await githubApi(
+        `/collaborators/${encodeURIComponent(author)}/permission`,
+        { allowNotFound: true },
+      );
+      if (["admin", "maintain", "write"].includes(permission?.permission)) {
+        return { author, association: "MAINTAINER" };
+      }
+    }
+    return { author, association };
+  }
+
+  const pullRequestNumber = process.env.PR_NUMBER;
+  if (!pullRequestNumber) {
+    return { author, association };
+  }
+
+  const pullRequest = await githubApi(`/pulls/${pullRequestNumber}`);
+  if (!pullRequest?.user?.login?.includes("github-actions")) {
+    fail("机器人提交 PR 的来源无法验证。");
+  }
+
+  const issueMatch = /<!-- d2rs-submission-issue:(\d+) -->/u.exec(pullRequest.body ?? "");
+  const issueNumber = issueMatch?.[1];
+  if (!issueNumber) {
+    fail("机器人提交 PR 缺少来源 Issue 标记。");
+  }
+  if (pullRequest.head.ref !== `submission/issue-${issueNumber}`) {
+    fail("机器人提交 PR 的分支名与来源 Issue 不匹配。");
+  }
+
+  const issue = await githubApi(`/issues/${issueNumber}`);
+  if (!issue?.user?.login) {
+    fail("无法读取机器人提交 PR 的来源 Issue。");
+  }
+
+  return { author: issue.user.login, association: "CONTRIBUTOR" };
+}
+
+function isListedMaintainer(author) {
+  if (!process.env.GITHUB_BASE_SHA) {
+    return false;
+  }
+  try {
+    const source = git([
+      "show",
+      `${process.env.GITHUB_BASE_SHA}:.github/maintainers.json`,
+    ]);
+    const maintainers = JSON.parse(source);
+    return Array.isArray(maintainers.logins)
+      && maintainers.logins.some(
+        (login) => String(login).toLowerCase() === author.toLowerCase(),
+      );
+  } catch {
+    return false;
+  }
+}
+
 function validatePullRequestScope({ changedFiles, author, association }) {
   if (!author || !changedFiles.length || isMaintainerAssociation(association)) {
     return;
@@ -109,8 +199,12 @@ try {
     }
   }
 
-  const author = process.env.PR_AUTHOR?.trim();
-  const association = process.env.PR_AUTHOR_ASSOCIATION;
+  const resolvedAuthor = await resolveEffectiveAuthor(
+    process.env.PR_AUTHOR?.trim(),
+    process.env.PR_AUTHOR_ASSOCIATION,
+  );
+  const author = resolvedAuthor.author;
+  const association = resolvedAuthor.association;
   const changedFiles = getChangedFiles(
     process.env.GITHUB_BASE_SHA,
     process.env.GITHUB_HEAD_SHA,

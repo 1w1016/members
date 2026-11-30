@@ -1,0 +1,54 @@
+name: 课程成员登记
+description: 用结构化表单登记 GitHub 用户名、公开姓名和课程账号信息。
+title: "[成员登记] "
+labels:
+  - registration
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 成员登记
+
+        提交后，机器人会检查 GitHub 用户名是否与当前账户一致。
+
+        > 本仓库是公开的，Issue 内容也会公开。若真实学号属于敏感信息，请只登记 GitHub 用户名和公开昵称，学号通过学校教学平台或私密表单提交。
+
+  - type: input
+    id: github_username
+    attributes:
+      label: GitHub 用户名
+      description: 必须与当前创建 Issue 的账户一致，不要填写 @。
+      placeholder: octocat
+    validations:
+      required: true
+
+  - type: input
+    id: student_name
+    attributes:
+      label: 姓名或公开昵称
+      placeholder: 张同学
+    validations:
+      required: true
+
+  - type: input
+    id: student_id
+    attributes:
+      label: 学号
+      description: 如不希望公开，请不要在这里填写真实学号。
+      placeholder: 可选
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 课程背景或学习目标（可选）
+      description: 一句话说明你希望从课程中学到什么。
+      placeholder: 希望掌握可重复的数据分析流程。
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: 登记确认
+      options:
+        - label: 我已确认 GitHub 用户名正确，并了解登记信息会公开显示。
+          required: true
+
