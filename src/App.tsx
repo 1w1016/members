@@ -732,7 +732,7 @@ function AssignmentPage({
 }
 
 const GITHUB_USERNAME_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
-const STUDENT_ID_PATTERN = /^\d{8,20}$/;
+const STUDENT_ID_PATTERN = /^2026\d{9}$/;
 const DRAFT_INTRO = `## 研究问题
 
 ## 检索与核验
@@ -923,7 +923,7 @@ function SubmissionComposer({
     {
       label: "学号唯一用户 ID",
       detail: !studentIdFormatValid
-        ? "请输入 8 至 20 位数字"
+        ? "请输入 2026 开头的 13 位学号"
         : studentIdOwner
           ? `已绑定 GitHub 账号 @${studentIdOwner.github}`
           : githubStudentId
@@ -1020,11 +1020,11 @@ function SubmissionComposer({
                 onChange={(event) => setStudentId(event.target.value)}
                 placeholder="例如 2026000000000"
                 inputMode="numeric"
-                pattern="[0-9]{8,20}"
-                maxLength={20}
+                pattern="2026[0-9]{9}"
+                maxLength={13}
                 spellCheck={false}
               />
-              <small>8 至 20 位数字；同一学号只能绑定一个 GitHub 账号。</small>
+              <small>必须是真实学号：2026 开头的 13 位数字。</small>
             </label>
             <label className="composer-field">
               <span>姓名或公开昵称</span>

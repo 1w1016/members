@@ -4,6 +4,7 @@ import path from "node:path";
 import {
   ROOT,
   countSubmissionCharacters,
+  isValidStudentId,
   loadAssignments,
 } from "./course-data.mjs";
 import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
@@ -14,7 +15,6 @@ const repository = process.env.GITHUB_REPOSITORY;
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const apiBase = `https://api.github.com/repos/${repository}`;
 const githubUsernamePattern = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
-const studentIdPattern = /^\d{8,20}$/;
 const resultMarker = "<!-- d2rs-issue-result -->";
 
 if (!token || !repository || !eventPath) {
@@ -91,14 +91,14 @@ function validateIdentity(fields) {
 
 function getStudentId(fields, errors) {
   const studentId = getField(fields, "学号（唯一用户 ID）");
-  if (!studentIdPattern.test(studentId)) {
-    errors.push("学号必须是 8 至 20 位数字。");
+  if (!isValidStudentId(studentId)) {
+    errors.push("学号必须是 2026 开头的 13 位数字。");
   }
   return studentId;
 }
 
 async function validateUniqueRegistration(studentId) {
-  if (!studentIdPattern.test(studentId)) {
+  if (!isValidStudentId(studentId)) {
     return;
   }
   const registrationLabels = [

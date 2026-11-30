@@ -70,7 +70,7 @@ submittedAt: "2026-12-01T10:00:00+08:00"
 | --- | --- |
 | `assignment` | 必须与 `assignments/` 中的作业 ID 和文件名一致 |
 | `github` | 必须与 PR 作者和上级目录名一致，不区分大小写 |
-| `studentId` | 必填唯一用户 ID，必须为 8 至 20 位数字 |
+| `studentId` | 必填唯一用户 ID，必须是真实的 13 位学号，并以 `2026` 开头 |
 | `studentName` | 网站上公开显示的名字，可使用昵称 |
 | `title` | 本次提交的标题 |
 | `submittedAt` | 带时区的 ISO 8601 时间，建议使用 `+08:00` |

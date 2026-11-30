@@ -41,7 +41,7 @@ body:
     id: student_id
     attributes:
       label: 学号（唯一用户 ID）
-      description: 必填，8 至 20 位数字。同一学号只能绑定一个 GitHub 账号。
+      description: 必须填写真实的 13 位学号，并以 2026 开头。同一学号只能绑定一个 GitHub 账号。
       placeholder: "2026000000000"
     validations:
       required: true
@@ -89,4 +89,3 @@ body:
           required: true
         - label: 我知道创建 Issue 后，机器人会自动用我的 GitHub 用户名发起 PR，最终是否合并由教师决定。
           required: true
-

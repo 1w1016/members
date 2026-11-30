@@ -10,7 +10,7 @@ export const SUBMISSION_DIR = path.join(ROOT, "submissions");
 const ASSIGNMENT_STATUSES = new Set(["open", "closed", "draft"]);
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const GITHUB_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
-const STUDENT_ID_PATTERN = /^\d{8,20}$/;
+const STUDENT_ID_PATTERN = /^2026\d{9}$/;
 export const MAX_SUBMISSION_BYTES = 200 * 1024;
 
 export async function listMarkdownFiles(directory) {
@@ -191,8 +191,8 @@ export async function loadSubmissions(assignments) {
     if (typeof data.studentName !== "string" || !data.studentName.trim()) {
       errors.push("studentName 不能为空");
     }
-    if (typeof data.studentId !== "string" || !STUDENT_ID_PATTERN.test(data.studentId)) {
-      errors.push("studentId 必须是 8 至 20 位数字");
+    if (!isValidStudentId(data.studentId)) {
+      errors.push("studentId 必须是 2026 开头的 13 位数字");
     }
     if (typeof data.title !== "string" || !data.title.trim()) {
       errors.push("title 不能为空");
@@ -212,7 +212,7 @@ export async function loadSubmissions(assignments) {
       );
     }
 
-    if (typeof data.studentId === "string" && STUDENT_ID_PATTERN.test(data.studentId)) {
+    if (isValidStudentId(data.studentId)) {
       const normalizedGithub = String(data.github).toLowerCase();
       const existingGithub = studentIdGithubs.get(data.studentId);
       const existingStudentId = githubStudentIds.get(normalizedGithub);
@@ -239,7 +239,7 @@ export async function loadSubmissions(assignments) {
     }
 
     seen.add(key);
-    if (typeof data.studentId === "string" && STUDENT_ID_PATTERN.test(data.studentId)) {
+    if (isValidStudentId(data.studentId)) {
       githubStudentIds.set(String(data.github).toLowerCase(), data.studentId);
       studentIdGithubs.set(data.studentId, String(data.github).toLowerCase());
     }
@@ -277,6 +277,10 @@ export function countSubmissionCharacters(value) {
     .replace(/-{3,}/gu, "")
     .replace(/\s/gu, "");
   return Array.from(visibleText).length;
+}
+
+export function isValidStudentId(value) {
+  return typeof value === "string" && STUDENT_ID_PATTERN.test(value);
 }
 
 export function isMaintainerAssociation(association) {
