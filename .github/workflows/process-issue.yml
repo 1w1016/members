@@ -35,4 +35,5 @@ jobs:
       - name: Create or update submission PR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUBMISSION_BOT_TOKEN: ${{ secrets.SUBMISSION_BOT_TOKEN }}
         run: node scripts/process-issue.mjs

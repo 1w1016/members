@@ -33,6 +33,10 @@
 
 学生修改作业时只需要重新编辑同一个 Issue，机器人会更新原 PR，不需要重新创建。
 
+Issue 全自动模式需要 GitHub Actions 拥有创建 Pull Request 的权限。组织管理员可以在组织或仓库的 Actions 设置中开启 “Allow GitHub Actions to create and approve pull requests”；也可以创建一个仅限本仓库使用、具备 Contents/Pull requests/Issues 写权限的 fine-grained token，保存为 `SUBMISSION_BOT_TOKEN` Secret。
+
+如果没有开启该权限，机器人仍会生成并校验提交分支，并在 Issue 中提供“一键创建 PR”链接，由课程维护者完成最后一步。
+
 ### 熟悉 Git 的学生
 
 也可以直接复制 [`templates/submission.md`](templates/submission.md)，在 `submissions/<你的GitHub用户名>/<作业ID>.md` 创建文件并发起 PR。

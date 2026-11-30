@@ -7,7 +7,7 @@ import {
 } from "./course-data.mjs";
 import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
 
-const token = process.env.GITHUB_TOKEN;
+const token = process.env.SUBMISSION_BOT_TOKEN || process.env.GITHUB_TOKEN;
 const repository = process.env.GITHUB_REPOSITORY;
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const apiBase = `https://api.github.com/repos/${repository}`;
@@ -42,7 +42,11 @@ async function github(path, { method = "GET", body } = {}) {
     return null;
   }
   if (!response.ok) {
-    throw new Error(`GitHub API ${method} ${path} 失败：${response.status} ${await response.text()}`);
+    const error = new Error(
+      `GitHub API ${method} ${path} 失败：${response.status} ${await response.text()}`,
+    );
+    error.status = response.status;
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }
@@ -263,15 +267,34 @@ async function processHomework(fields) {
       body: { title: prTitle, body: prBody },
     });
   } else {
-    pullRequest = await github("/pulls", {
-      method: "POST",
-      body: {
-        title: prTitle,
-        head: branch,
-        base: defaultBranch,
-        body: prBody,
-      },
-    });
+    try {
+      pullRequest = await github("/pulls", {
+        method: "POST",
+        body: {
+          title: prTitle,
+          head: branch,
+          base: defaultBranch,
+          body: prBody,
+        },
+      });
+    } catch (error) {
+      if (error.status === 403 && error.message.includes("not permitted to create")) {
+        const compareUrl = `https://github.com/${repository}/compare/${defaultBranch}...${encodeURIComponent(branch)}?expand=1`;
+        await upsertIssueComment(
+          [
+            "### 作业文件已生成并校验通过",
+            "",
+            `分支 \`${branch}\` 已准备好，但当前组织策略禁止 GitHub Actions 自动创建 PR。`,
+            "",
+            `课程维护者可以点击 [一键创建 PR](${compareUrl})。`,
+            "",
+            "如需让学生完全零操作，组织管理员可开启 “Allow GitHub Actions to create and approve pull requests”，或为仓库配置 `SUBMISSION_BOT_TOKEN`。",
+          ].join("\n"),
+        );
+        return;
+      }
+      throw error;
+    }
   }
 
   await github("/check-runs", {
