@@ -13,7 +13,7 @@ body:
 
         如果发现内容有误，**直接重新编辑本 Issue**，机器人会更新同一个 PR。
 
-        > 仓库是公开的。请不要填写真实学号、手机号、邮箱、密钥或未脱敏数据。
+        > 仓库是公开的。课程要求提交的学号会公开显示；请不要额外填写手机号、邮箱、密钥或未脱敏数据。
 
   - type: dropdown
     id: assignment
@@ -21,8 +21,8 @@ body:
       label: 选择作业
       description: 作业列表来自网站当前发布的课程作业。
       options:
-        - label: GitHub 协作与可重复研究
-          value: week-01-github
+        - label: 我的课题深度研究案例
+          value: week-01-deep-research
         - label: 数据分析小报告
           value: week-02-analysis
     validations:
@@ -34,6 +34,15 @@ body:
       label: GitHub 用户名
       description: 必须与你当前登录并创建本 Issue 的账户一致，不要填写 @。
       placeholder: octocat
+    validations:
+      required: true
+
+  - type: input
+    id: student_id
+    attributes:
+      label: 学号（唯一用户 ID）
+      description: 必填，8 至 20 位数字。同一学号只能绑定一个 GitHub 账号。
+      placeholder: "2026000000000"
     validations:
       required: true
 
@@ -58,7 +67,7 @@ body:
     id: essay
     attributes:
       label: 作业正文
-      description: 直接输入 Markdown 内容，不需要手动添加 front matter。
+      description: 直接输入 Markdown 内容，不需要手动添加 front matter。第一份作业正文不超过 500 字。
       placeholder: |
         ## 问题与探索
 
@@ -76,7 +85,7 @@ body:
     attributes:
       label: 提交前确认
       options:
-        - label: 我确认内容可以公开，且不包含手机号、邮箱、密钥或其他敏感信息。
+        - label: 我确认学号会公开显示，且内容不包含手机号、邮箱、密钥或其他敏感信息。
           required: true
         - label: 我知道创建 Issue 后，机器人会自动用我的 GitHub 用户名发起 PR，最终是否合并由教师决定。
           required: true

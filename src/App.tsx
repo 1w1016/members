@@ -255,6 +255,7 @@ function App() {
       {route.page === "submit" ? (
         <SubmissionComposer
           assignment={assignment}
+          submissions={content.submissions}
           repositoryUrl={repositoryUrl}
         />
       ) : route.page === "assignment" ? (
@@ -653,7 +654,10 @@ function AssignmentPage({
           <div className="due-card">
             <span>截止时间</span>
             <strong>{formatDate(assignment.due)}</strong>
-            <small>北京时间 · UTC+8</small>
+            <small>
+              北京时间 · UTC+8
+              {assignment.maxCharacters ? ` · 正文 ≤ ${assignment.maxCharacters} 字` : ""}
+            </small>
           </div>
         </div>
       </div>
@@ -684,7 +688,7 @@ function AssignmentPage({
                   <span className="avatar">{submission.studentName.slice(0, 1)}</span>
                   <span className="submission-copy">
                     <strong>{submission.studentName}</strong>
-                    <small>@{submission.github}</small>
+                    <small>@{submission.github} · 学号 {submission.studentId}</small>
                   </span>
                   <span className="submission-time">
                     {formatShortDate(submission.submittedAt)}
@@ -728,22 +732,31 @@ function AssignmentPage({
 }
 
 const GITHUB_USERNAME_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
-const DRAFT_INTRO = `## 问题与探索
+const STUDENT_ID_PATTERN = /^\d{8,20}$/;
+const DRAFT_INTRO = `## 研究问题
 
+## 检索与核验
 
-
-## 我的分析
-
-
-
-## 总结
-
+## 关键发现与课题启示
 
 `;
+
+function countSubmissionCharacters(value: string) {
+  const visibleText = value
+    .replace(/!\[([^\]]*)\]\([^)]*\)/gu, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1")
+    .replace(/<[^>]+>/gu, "")
+    .replace(/^[ \t]{0,3}(?:#{1,6}|[-+*]|\d+\.)[ \t]+/gmu, "")
+    .replace(/[>*_~`|]/gu, "")
+    .replace(/-{3,}/gu, "")
+    .replace(/\s/gu, "");
+  return Array.from(visibleText).length;
+}
 
 function buildSubmissionMarkdown({
   assignmentId,
   github,
+  studentId,
   studentName,
   title,
   submittedAt,
@@ -751,6 +764,7 @@ function buildSubmissionMarkdown({
 }: {
   assignmentId: string;
   github: string;
+  studentId: string;
   studentName: string;
   title: string;
   submittedAt: string;
@@ -760,6 +774,7 @@ function buildSubmissionMarkdown({
     "---",
     `assignment: ${assignmentId}`,
     `github: ${github.trim()}`,
+    `studentId: ${JSON.stringify(studentId.trim())}`,
     `studentName: ${JSON.stringify(studentName.trim())}`,
     `title: ${JSON.stringify(title.trim())}`,
     `submittedAt: ${JSON.stringify(submittedAt)}`,
@@ -773,7 +788,15 @@ function buildSubmissionMarkdown({
 function readDraft(assignmentId: string) {
   try {
     const raw = localStorage.getItem(`d2rs:draft:${assignmentId}`);
-    return raw ? (JSON.parse(raw) as { github?: string; studentName?: string; title?: string; body?: string }) : {};
+    return raw
+      ? (JSON.parse(raw) as {
+          github?: string;
+          studentId?: string;
+          studentName?: string;
+          title?: string;
+          body?: string;
+        })
+      : {};
   } catch {
     return {};
   }
@@ -781,9 +804,11 @@ function readDraft(assignmentId: string) {
 
 function SubmissionComposer({
   assignment,
+  submissions,
   repositoryUrl,
 }: {
   assignment?: Assignment;
+  submissions: Submission[];
   repositoryUrl: string;
 }) {
   const draft = useMemo(
@@ -791,6 +816,7 @@ function SubmissionComposer({
     [assignment?.id],
   );
   const [github, setGithub] = useState(draft.github ?? "");
+  const [studentId, setStudentId] = useState(draft.studentId ?? "");
   const [studentName, setStudentName] = useState(draft.studentName ?? "");
   const [title, setTitle] = useState(draft.title ?? "");
   const [body, setBody] = useState(draft.body ?? DRAFT_INTRO);
@@ -804,9 +830,9 @@ function SubmissionComposer({
     }
     localStorage.setItem(
       `d2rs:draft:${assignment.id}`,
-      JSON.stringify({ github, studentName, title, body }),
+      JSON.stringify({ github, studentId, studentName, title, body }),
     );
-  }, [assignment, github, studentName, title, body]);
+  }, [assignment, github, studentId, studentName, title, body]);
 
   if (!assignment) {
     return (
@@ -822,19 +848,31 @@ function SubmissionComposer({
   }
 
   const usernameValid = GITHUB_USERNAME_PATTERN.test(github.trim());
+  const studentIdFormatValid = STUDENT_ID_PATTERN.test(studentId.trim());
+  const normalizedGithub = github.trim().toLowerCase();
+  const studentIdOwner = submissions.find((submission) =>
+    submission.studentId === studentId.trim()
+    && submission.github.toLowerCase() !== normalizedGithub,
+  );
+  const githubStudentId = submissions.find((submission) =>
+    submission.github.toLowerCase() === normalizedGithub
+    && submission.studentId !== studentId.trim(),
+  );
+  const studentIdUnique = !studentIdOwner && !githubStudentId;
+  const studentIdValid = studentIdFormatValid && studentIdUnique;
   const nameValid = studentName.trim().length >= 2;
   const titleValid = title.trim().length >= 2;
-  const meaningfulBodyLength = body
-    .replace(/^#{1,6}\s+.*$/gmu, "")
-    .replace(/[\s#>*_`\[\]()~-]/gu, "")
-    .length;
-  const bodyValid = meaningfulBodyLength >= 50;
+  const characterCount = countSubmissionCharacters(body);
+  const withinCharacterLimit =
+    !assignment.maxCharacters || characterCount <= assignment.maxCharacters;
+  const bodyValid = characterCount >= 50 && withinCharacterLimit;
   const filePath = usernameValid
     ? `submissions/${github.trim()}/${assignment.id}.md`
     : `submissions/<你的GitHub用户名>/${assignment.id}.md`;
   const markdown = buildSubmissionMarkdown({
     assignmentId: assignment.id,
     github,
+    studentId,
     studentName,
     title,
     submittedAt,
@@ -842,7 +880,14 @@ function SubmissionComposer({
   });
   const fileBytes = new Blob([markdown]).size;
   const sizeValid = fileBytes <= 200 * 1024;
-  const valid = usernameValid && nameValid && titleValid && bodyValid && sizeValid && confirmed;
+  const valid =
+    usernameValid
+    && studentIdValid
+    && nameValid
+    && titleValid
+    && bodyValid
+    && sizeValid
+    && confirmed;
   const encodedFile = encodeURIComponent(markdown);
   const encodedPath = encodeURIComponent(filePath);
   const canPrefill = encodedFile.length <= 12000;
@@ -876,13 +921,28 @@ function SubmissionComposer({
       complete: usernameValid,
     },
     {
+      label: "学号唯一用户 ID",
+      detail: !studentIdFormatValid
+        ? "请输入 8 至 20 位数字"
+        : studentIdOwner
+          ? `已绑定 GitHub 账号 @${studentIdOwner.github}`
+          : githubStudentId
+            ? `你的账号已使用学号 ${githubStudentId.studentId}`
+            : `学号 ${studentId.trim()}`,
+      complete: studentIdValid,
+    },
+    {
       label: "姓名与标题",
       detail: nameValid && titleValid ? "信息完整" : "姓名和标题至少各 2 个字符",
       complete: nameValid && titleValid,
     },
     {
       label: "作业正文",
-      detail: bodyValid ? `${body.trim().length} 个字符` : "有效内容至少需要 50 个字符",
+      detail: !withinCharacterLimit
+        ? `已写 ${characterCount}/${assignment.maxCharacters} 字，超过上限`
+        : characterCount >= 50
+          ? `${characterCount}${assignment.maxCharacters ? `/${assignment.maxCharacters}` : ""} 字`
+          : "有效内容至少需要 50 字",
       complete: bodyValid,
     },
     {
@@ -923,7 +983,10 @@ function SubmissionComposer({
         <div className="composer-assignment">
           <span>当前作业</span>
           <strong>{assignment.title}</strong>
-          <small>{formatDate(assignment.due)} 截止</small>
+          <small>
+            {formatDate(assignment.due)} 截止
+            {assignment.maxCharacters ? ` · 正文不超过 ${assignment.maxCharacters} 字` : ""}
+          </small>
         </div>
       </div>
 
@@ -937,7 +1000,7 @@ function SubmissionComposer({
             <small>草稿自动保存在当前浏览器</small>
           </div>
 
-          <div className="composer-fields two-columns">
+          <div className="composer-fields three-columns">
             <label className="composer-field">
               <span>GitHub 用户名</span>
               <input
@@ -949,6 +1012,19 @@ function SubmissionComposer({
                 maxLength={39}
               />
               <small>必须与你的 GitHub 账户一致，不需要写 @。</small>
+            </label>
+            <label className="composer-field">
+              <span>学号（唯一用户 ID）</span>
+              <input
+                value={studentId}
+                onChange={(event) => setStudentId(event.target.value)}
+                placeholder="例如 2026000000000"
+                inputMode="numeric"
+                pattern="[0-9]{8,20}"
+                maxLength={20}
+                spellCheck={false}
+              />
+              <small>8 至 20 位数字；同一学号只能绑定一个 GitHub 账号。</small>
             </label>
             <label className="composer-field">
               <span>姓名或公开昵称</span>
@@ -981,6 +1057,11 @@ function SubmissionComposer({
               aria-label="Markdown 正文"
             />
             <small>{body.trim().length} 个字符 · 支持标题、列表、表格和代码块</small>
+            {assignment.maxCharacters && (
+              <small className={withinCharacterLimit ? "" : "field-error"}>
+                有效字数 {characterCount}/{assignment.maxCharacters}
+              </small>
+            )}
           </label>
 
           <label className="public-confirm">
@@ -990,7 +1071,7 @@ function SubmissionComposer({
               onChange={(event) => setConfirmed(event.target.checked)}
             />
             <span>
-              我确认内容可以公开，且不包含真实学号、手机号、邮箱、密钥或未脱敏数据。
+              我确认学号会公开显示，且内容不包含手机号、邮箱、密钥或未脱敏数据。
             </span>
           </label>
         </section>
@@ -1083,14 +1164,20 @@ function SubmissionComposer({
             <span className="avatar">{studentName.trim().slice(0, 1) || "?"}</span>
             <div>
               <strong>{studentName.trim() || "你的姓名"}</strong>
-              <small>@{github.trim() || "github-username"}</small>
+              <small>
+                @{github.trim() || "github-username"}
+                {studentId.trim() ? ` · 学号 ${studentId.trim()}` : ""}
+              </small>
             </div>
           </div>
           <h2>{title.trim() || "你的提交标题"}</h2>
           {bodyValid ? (
             <Markdown source={body} />
           ) : (
-            <div className="preview-empty">正文至少填写 20 个字符后，这里会显示最终效果。</div>
+            <div className="preview-empty">
+              正文至少填写 50 字且不超过{assignment.maxCharacters ? ` ${assignment.maxCharacters} 字` : "限制"}
+              后，这里会显示最终效果。
+            </div>
           )}
         </div>
       </section>
@@ -1132,6 +1219,8 @@ function SubmissionModal({
           <div>
             <p>
               @{submission.github}
+              <span>·</span>
+              学号 {submission.studentId}
               <span>·</span>
               {formatDate(submission.submittedAt)}
             </p>

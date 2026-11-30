@@ -19,6 +19,7 @@ const publicAssignments = assignments
     due: new Date(assignment.due).toISOString(),
     status: assignment.status,
     order: assignment.order,
+    maxCharacters: assignment.maxCharacters,
     instructionsMarkdown: assignment.instructionsMarkdown,
     submissionCount: submissions.filter((submission) => submission.assignment === assignment.id).length,
   }));
@@ -45,4 +46,3 @@ await writeFile(path.join(outputDirectory, "content.json"), `${JSON.stringify(co
 console.log(
   `已生成 public/content.json：${publicAssignments.length} 个作业，${publicSubmissions.length} 份提交。`,
 );
-

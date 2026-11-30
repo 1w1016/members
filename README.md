@@ -44,17 +44,18 @@ Issue 全自动模式需要 GitHub Actions 拥有创建 Pull Request 的权限�
 例如，GitHub 用户名是 `octocat`，提交第一周作业时，文件路径应为：
 
 ```text
-submissions/octocat/week-01-github.md
+submissions/octocat/week-01-deep-research.md
 ```
 
 ### 提交文件格式
 
 ```markdown
 ---
-assignment: week-01-github
+assignment: week-01-deep-research
 github: octocat
+studentId: "2026000000000"
 studentName: 张同学
-title: 我的第一次可重复分析
+title: 我的课题深度研究案例
 submittedAt: "2026-12-01T10:00:00+08:00"
 ---
 
@@ -69,6 +70,7 @@ submittedAt: "2026-12-01T10:00:00+08:00"
 | --- | --- |
 | `assignment` | 必须与 `assignments/` 中的作业 ID 和文件名一致 |
 | `github` | 必须与 PR 作者和上级目录名一致，不区分大小写 |
+| `studentId` | 必填唯一用户 ID，必须为 8 至 20 位数字 |
 | `studentName` | 网站上公开显示的名字，可使用昵称 |
 | `title` | 本次提交的标题 |
 | `submittedAt` | 带时区的 ISO 8601 时间，建议使用 `+08:00` |
@@ -80,6 +82,8 @@ submittedAt: "2026-12-01T10:00:00+08:00"
 - 外部贡献者只能修改 `submissions/<自己的GitHub用户名>/` 下的 1 个 Markdown 文件。
 - 不允许删除、移动或覆盖他人的提交。
 - 作业 ID、路径、GitHub 用户名和 front matter 必须互相对应。
+- 学号必须唯一绑定一个 GitHub 账号，同一账号不能在不同作业之间更换学号。
+- 作业配置了 `maxCharacters` 时，正文不得超过对应字数。
 - 日期格式正确，正文不为空，文件不超过 200 KB。
 - 所有提交都能完成网站生产构建。
 
@@ -111,9 +115,9 @@ AI 反馈只会评论，不会修改学生文件、不会合并 PR，也不会�
 
 ## 课程成员登记
 
-使用 [成员登记 Issue 表单](https://github.com/D2RS-2026autumn/members/issues/new?template=student-registration.yml) 可以结构化收集 GitHub 用户名、公开姓名和可选学号，避免自由回复造成格式不一致。工作流会核对 GitHub 用户名与 Issue 作者是否一致，并为成功登记添加 `registration-complete` 标签。
+使用 [成员登记 Issue 表单](https://github.com/D2RS-2026autumn/members/issues/new?template=student-registration.yml) 可以结构化收集 GitHub 用户名、公开姓名和必填学号，避免自由回复造成格式不一致。工作流会核对 GitHub 用户名与 Issue 作者是否一致、学号是否有效且未被其他账号登记，并为成功登记添加 `registration-complete` 标签。
 
-Issue 表单不会让数据变成私密数据。真实学号、联系方式等敏感信息应通过学校教学平台或私密表单收集，公开仓库只登记 GitHub 用户名和公开昵称。
+Issue 表单不会让数据变成私密数据。课程要求的学号会随提交文件和 Issue 公开；手机号、邮箱等额外敏感信息应通过学校教学平台或私密表单收集。
 
 ## 添加新作业
 
@@ -180,4 +184,4 @@ npm run check     # 一次性执行校验和构建
 
 ## 隐私提醒
 
-仓库和 GitHub Pages 网站都是公开的。不要把真实学号、手机号、邮箱、密钥、未脱敏数据或无权公开的材料写进提交文件。网站默认公开每份已合并提交的正文；如果课程要求匿名评分，应改用私有提交渠道，而不是仅把仓库设为私有，因为私有仓库无法直接使用免费的公开 GitHub Pages 外部分享方式。
+仓库和 GitHub Pages 网站都是公开的。课程目前要求把学号作为唯一用户 ID，并会在提交文件和网站上公开显示学号；请勿再提交手机号、邮箱、密钥、未脱敏数据或无权公开的材料。如果学校政策不允许公开学号，应改用学校教学平台或私有提交系统，而不是仅依赖本公开仓库。

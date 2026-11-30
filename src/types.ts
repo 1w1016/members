@@ -16,6 +16,7 @@ export interface Assignment {
   due: string;
   status: AssignmentStatus;
   order: number;
+  maxCharacters?: number;
   instructionsMarkdown: string;
   submissionCount: number;
 }
@@ -23,6 +24,7 @@ export interface Assignment {
 export interface Submission {
   assignment: string;
   github: string;
+  studentId: string;
   studentName: string;
   title: string;
   submittedAt: string;
@@ -36,4 +38,3 @@ export interface SiteContent {
   submissions: Submission[];
   generatedAt: string;
 }
-

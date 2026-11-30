@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   ROOT,
+  countSubmissionCharacters,
   loadAssignments,
 } from "./course-data.mjs";
 import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
@@ -13,6 +14,7 @@ const repository = process.env.GITHUB_REPOSITORY;
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const apiBase = `https://api.github.com/repos/${repository}`;
 const githubUsernamePattern = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
+const studentIdPattern = /^\d{8,20}$/;
 const resultMarker = "<!-- d2rs-issue-result -->";
 
 if (!token || !repository || !eventPath) {
@@ -87,8 +89,50 @@ function validateIdentity(fields) {
   return { github: githubLogin, errors };
 }
 
+function getStudentId(fields, errors) {
+  const studentId = getField(fields, "学号（唯一用户 ID）");
+  if (!studentIdPattern.test(studentId)) {
+    errors.push("学号必须是 8 至 20 位数字。");
+  }
+  return studentId;
+}
+
+async function validateUniqueRegistration(studentId) {
+  if (!studentIdPattern.test(studentId)) {
+    return;
+  }
+  const registrationLabels = [
+    "GitHub 用户名",
+    "姓名或公开昵称",
+    "学号（唯一用户 ID）",
+    "课程背景或学习目标（可选）",
+    "登记确认",
+  ];
+  const registrations = await github("/issues?state=all&labels=registration&per_page=100");
+
+  for (const registration of registrations) {
+    if (registration.number === issue.number) {
+      continue;
+    }
+    const fields = parseIssueForm(registration.body ?? "", registrationLabels);
+    const otherStudentId = getField(fields, "学号（唯一用户 ID）");
+    const otherGithub = registration.user.login.toLowerCase();
+    const currentGithub = issue.user.login.toLowerCase();
+
+    if (otherStudentId === studentId && otherGithub !== currentGithub) {
+      throw new Error(`学号 ${studentId} 已由 GitHub 账号 @${registration.user.login} 登记。`);
+    }
+    if (otherGithub === currentGithub && otherStudentId && otherStudentId !== studentId) {
+      throw new Error(
+        `GitHub 账号 @${registration.user.login} 已登记学号 ${otherStudentId}，不能使用另一个学号。`,
+      );
+    }
+  }
+}
+
 async function processRegistration(fields) {
   const { github: githubLogin, errors } = validateIdentity(fields);
+  const studentId = getStudentId(fields, errors);
   const studentName = getField(fields, "姓名或公开昵称");
   const confirmation = getField(fields, "登记确认");
 
@@ -105,12 +149,21 @@ async function processRegistration(fields) {
     throw new Error("成员登记信息无效");
   }
 
+  try {
+    await validateUniqueRegistration(studentId);
+  } catch (error) {
+    await upsertIssueComment(
+      `### 学号不能登记\n\n${error.message}\n\n每个学号只能绑定一个 GitHub 账号。请编辑本 Issue 后重新检查。`,
+    );
+    throw error;
+  }
+
   await github(`/issues/${issue.number}/labels`, {
     method: "POST",
     body: { labels: ["registration-complete"] },
   });
   await upsertIssueComment(
-    `### 登记已确认\n\n- GitHub：@${githubLogin}\n- 公开姓名：${studentName}\n\n教师可以在带 \`registration-complete\` 标签的 Issue 中统一查看课程成员。`,
+    `### 登记已确认\n\n- GitHub：@${githubLogin}\n- 学号：${studentId}\n- 公开姓名：${studentName}\n\n教师可以在带 \`registration-complete\` 标签的 Issue 中统一查看课程成员。`,
   );
 }
 
@@ -162,6 +215,7 @@ async function validateGeneratedFile(filePath, markdown) {
 
 async function processHomework(fields) {
   const { github: githubLogin, errors } = validateIdentity(fields);
+  const studentId = getStudentId(fields, errors);
   const studentName = getField(fields, "姓名或公开昵称");
   const title = getField(fields, "本次提交标题");
   const assignmentId = getField(fields, "选择作业");
@@ -182,6 +236,12 @@ async function processHomework(fields) {
   if (essay.length < 20) {
     errors.push("作业正文至少需要 20 个字符。");
   }
+  const characterCount = countSubmissionCharacters(essay);
+  if (assignment?.maxCharacters && characterCount > assignment.maxCharacters) {
+    errors.push(
+      `作业正文不能超过 ${assignment.maxCharacters} 字（当前 ${characterCount} 字）。`,
+    );
+  }
   if (!confirmation.includes("[x]")) {
     errors.push("请完成提交前确认。");
   }
@@ -199,6 +259,7 @@ async function processHomework(fields) {
     "---",
     `assignment: ${assignmentId}`,
     `github: ${githubLogin}`,
+    `studentId: ${JSON.stringify(studentId)}`,
     `studentName: ${JSON.stringify(studentName)}`,
     `title: ${JSON.stringify(title)}`,
     `submittedAt: ${JSON.stringify(new Date(issue.updated_at).toISOString())}`,
@@ -212,7 +273,7 @@ async function processHomework(fields) {
     await validateGeneratedFile(filePath, markdown);
   } catch {
     await upsertIssueComment(
-      "### 自动格式校验未通过\n\n生成的文件没有通过仓库校验。请检查用户名、作业选择和正文后重新编辑 Issue。",
+      "### 自动格式校验未通过\n\n生成的文件没有通过仓库校验。请检查用户名、学号、作业选择、字数或正文后重新编辑 Issue。",
     );
     throw new Error("生成的作业文件未通过校验");
   }
@@ -254,6 +315,7 @@ async function processHomework(fields) {
     `本 PR 由 Issue #${issue.number} 自动生成。学生直接编辑 Issue 即可更新提交。`,
     "",
     `- 作业：${assignment.title}`,
+    `- 学号：${studentId}`,
     `- 学生：${studentName} (@${githubLogin})`,
     `- 文件：\`${filePath}\``,
     "",
@@ -343,6 +405,7 @@ async function main() {
     const fields = parseIssueForm(issue.body ?? "", [
       "选择作业",
       "GitHub 用户名",
+      "学号（唯一用户 ID）",
       "姓名或公开昵称",
       "本次提交标题",
       "作业正文",
@@ -355,7 +418,7 @@ async function main() {
     const fields = parseIssueForm(issue.body ?? "", [
       "GitHub 用户名",
       "姓名或公开昵称",
-      "学号",
+      "学号（唯一用户 ID）",
       "课程背景或学习目标（可选）",
       "登记确认",
     ]);

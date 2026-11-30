@@ -1684,6 +1684,12 @@ input:focus-visible {
   gap: 15px;
 }
 
+.composer-fields.three-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
 .composer-field {
   display: flex;
   flex-direction: column;
@@ -1734,6 +1740,11 @@ input:focus-visible {
 .composer-field small {
   color: #8a9590;
   font-size: 9px;
+}
+
+.composer-field small.field-error {
+  color: #a45e46;
+  font-weight: 700;
 }
 
 .public-confirm {
@@ -2444,7 +2455,8 @@ input:focus-visible {
     padding-left: 20px;
   }
 
-  .composer-fields.two-columns {
+  .composer-fields.two-columns,
+  .composer-fields.three-columns {
     grid-template-columns: 1fr;
     gap: 0;
   }

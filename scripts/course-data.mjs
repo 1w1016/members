@@ -10,6 +10,7 @@ export const SUBMISSION_DIR = path.join(ROOT, "submissions");
 const ASSIGNMENT_STATUSES = new Set(["open", "closed", "draft"]);
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const GITHUB_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
+const STUDENT_ID_PATTERN = /^\d{8,20}$/;
 export const MAX_SUBMISSION_BYTES = 200 * 1024;
 
 export async function listMarkdownFiles(directory) {
@@ -125,6 +126,12 @@ export async function loadAssignments() {
     if (!isValidDate(data.due)) {
       errors.push("due 必须是包含时区的 ISO 8601 时间，例如 2026-12-15T23:59:59+08:00");
     }
+    if (
+      data.maxCharacters !== undefined
+      && (!Number.isInteger(data.maxCharacters) || data.maxCharacters < 1)
+    ) {
+      errors.push("maxCharacters 必须是正整数");
+    }
     if (markdown.body.length < 20) {
       errors.push("作业说明正文不能少于 20 个字符");
     }
@@ -148,6 +155,8 @@ export async function loadSubmissions(assignments) {
   const assignmentMap = new Map(assignments.map((assignment) => [assignment.id, assignment]));
   const submissions = [];
   const seen = new Set();
+  const githubStudentIds = new Map();
+  const studentIdGithubs = new Map();
 
   for (const file of files) {
     const markdown = await readMarkdown(file);
@@ -182,6 +191,9 @@ export async function loadSubmissions(assignments) {
     if (typeof data.studentName !== "string" || !data.studentName.trim()) {
       errors.push("studentName 不能为空");
     }
+    if (typeof data.studentId !== "string" || !STUDENT_ID_PATTERN.test(data.studentId)) {
+      errors.push("studentId 必须是 8 至 20 位数字");
+    }
     if (typeof data.title !== "string" || !data.title.trim()) {
       errors.push("title 不能为空");
     }
@@ -190,6 +202,31 @@ export async function loadSubmissions(assignments) {
     }
     if (markdown.body.length < 20) {
       errors.push("作业正文不能少于 20 个字符");
+    }
+
+    const assignment = assignmentMap.get(data.assignment);
+    const characterCount = countSubmissionCharacters(markdown.body);
+    if (assignment?.maxCharacters && characterCount > assignment.maxCharacters) {
+      errors.push(
+        `作业正文不能超过 ${assignment.maxCharacters} 字（当前 ${characterCount} 字，不含空白）`,
+      );
+    }
+
+    if (typeof data.studentId === "string" && STUDENT_ID_PATTERN.test(data.studentId)) {
+      const normalizedGithub = String(data.github).toLowerCase();
+      const existingGithub = studentIdGithubs.get(data.studentId);
+      const existingStudentId = githubStudentIds.get(normalizedGithub);
+
+      if (existingGithub && existingGithub !== normalizedGithub) {
+        errors.push(
+          `学号 ${data.studentId} 已绑定 GitHub 账号 @${existingGithub}，不能绑定另一个账号`,
+        );
+      }
+      if (existingStudentId && existingStudentId !== data.studentId) {
+        errors.push(
+          `GitHub 账号 @${normalizedGithub} 已使用学号 ${existingStudentId}，学号不能中途改变`,
+        );
+      }
     }
 
     const key = `${String(data.github).toLowerCase()}/${String(data.assignment)}`;
@@ -202,9 +239,14 @@ export async function loadSubmissions(assignments) {
     }
 
     seen.add(key);
+    if (typeof data.studentId === "string" && STUDENT_ID_PATTERN.test(data.studentId)) {
+      githubStudentIds.set(String(data.github).toLowerCase(), data.studentId);
+      studentIdGithubs.set(data.studentId, String(data.github).toLowerCase());
+    }
     submissions.push({
       assignment: data.assignment,
       github: data.github,
+      studentId: data.studentId,
       studentName: data.studentName.trim(),
       title: data.title.trim(),
       submittedAt: new Date(data.submittedAt).toISOString(),
@@ -223,6 +265,18 @@ export function isValidDate(value) {
     return false;
   }
   return !Number.isNaN(new Date(value).getTime());
+}
+
+export function countSubmissionCharacters(value) {
+  const visibleText = String(value)
+    .replace(/!\[([^\]]*)\]\([^)]*\)/gu, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1")
+    .replace(/<[^>]+>/gu, "")
+    .replace(/^[ \t]{0,3}(?:#{1,6}|[-+*]|\d+\.)[ \t]+/gmu, "")
+    .replace(/[>*_~`|]/gu, "")
+    .replace(/-{3,}/gu, "")
+    .replace(/\s/gu, "");
+  return Array.from(visibleText).length;
 }
 
 export function isMaintainerAssociation(association) {

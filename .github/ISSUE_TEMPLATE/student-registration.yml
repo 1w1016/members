@@ -11,7 +11,7 @@ body:
 
         提交后，机器人会检查 GitHub 用户名是否与当前账户一致。
 
-        > 本仓库是公开的，Issue 内容也会公开。若真实学号属于敏感信息，请只登记 GitHub 用户名和公开昵称，学号通过学校教学平台或私密表单提交。
+        > 本仓库是公开的，Issue 内容也会公开。课程要求提交的学号会公开显示，请勿额外填写手机号或邮箱等敏感信息。
 
   - type: input
     id: github_username
@@ -33,9 +33,11 @@ body:
   - type: input
     id: student_id
     attributes:
-      label: 学号
-      description: 如不希望公开，请不要在这里填写真实学号。
-      placeholder: 可选
+      label: 学号（唯一用户 ID）
+      description: 必填，8 至 20 位数字。同一学号只能绑定一个 GitHub 账号。
+      placeholder: "2026000000000"
+    validations:
+      required: true
 
   - type: textarea
     id: background
@@ -49,6 +51,6 @@ body:
     attributes:
       label: 登记确认
       options:
-        - label: 我已确认 GitHub 用户名正确，并了解登记信息会公开显示。
+        - label: 我已确认 GitHub 用户名和学号正确，并了解登记信息会公开显示。
           required: true
 
